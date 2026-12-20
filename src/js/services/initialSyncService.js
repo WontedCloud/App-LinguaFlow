@@ -27,10 +27,27 @@ export class InitialSyncService {
     );
   }
 
+  async batchInsertRows(dbName, sqlPrefix, rows, batchSize = 40) {
+    if (!rows || rows.length === 0) return;
+    const cols = rows[0].length;
+    const singlePlaceholder = `(${new Array(cols).fill('?').join(', ')})`;
+    for (let i = 0; i < rows.length; i += batchSize) {
+      const slice = rows.slice(i, i + batchSize);
+      const placeholders = new Array(slice.length).fill(singlePlaceholder).join(', ');
+      const flatParams = [];
+      for (const row of slice) {
+        for (let c = 0; c < cols; c++) {
+          flatParams.push(row[c]);
+        }
+      }
+      await this.sqlite.run(dbName, `${sqlPrefix} VALUES ${placeholders}`, flatParams);
+    }
+  }
+
   /**
    * Precarga el catálogo inicial incluido en el APK (./assets/data/catalog-seed.json)
-   * si aún no se ha inicializado SQLite, permitiendo uso 100% offline sin servidor
-   * y reduciendo la sincronización inicial a solo cambios incrementales posteriores.
+   * si aún no se ha inicializado SQLite, usando inserciones multi-fila por lotes
+   * para completar las 2.228 palabras en ~1-2 segundos en Android.
    */
   async seedCatalogFromBundleIfNeeded({ onProgress = null } = {}) {
     await this.sqlite.openCatalogDb();
@@ -60,42 +77,171 @@ export class InitialSyncService {
     const words = Array.isArray(seed?.words) ? seed.words : [];
     const snapshotCursor = Number(seed?.snapshot_cursor || 0);
 
-    if (seed?.reference_tables) {
-      await this.sqlite.transaction(dbName, async () => {
-        await this.upsertReferenceTables(dbName, seed.reference_tables);
-        await this.setMeta(dbName, 'catalog_init_snapshot_cursor', snapshotCursor);
-      });
-    }
+    const palabraRows = [];
+    const detalleRows = [];
+    const acepcionRows = [];
+    const traduccionRows = [];
+    const ejemploRows = [];
+    const relacionRows = [];
+    const flexionRows = [];
 
-    const batchSize = 150;
-    let loaded = 0;
-    for (let i = 0; i < words.length; i += batchSize) {
-      const chunk = words.slice(i, i + batchSize);
-      await this.sqlite.transaction(dbName, async () => {
-        for (const word of chunk) {
-          await this.upsertWordWithChildren(dbName, word);
+    for (const word of words) {
+      const wid = Number(word.id);
+      const normTerm = TextNormalizer.stripDiacritics(TextNormalizer.normalize(word.termino || ''));
+      palabraRows.push([
+        wid,
+        word.termino,
+        normTerm,
+        word.definicion ?? null,
+        word.idioma ?? 'en',
+        Number(word.categoria_id ?? 1),
+        Number(word.nivel_id ?? 1),
+        word.estado_nivel ?? 'verificado',
+        word.pronunciacion_ipa ?? null,
+        word.audio_url ?? null,
+        Number(word.frecuencia_uso ?? 1),
+        word.registro_uso ?? 'estándar',
+        word.region_uso ?? 'general',
+        word.origen_api ? 1 : 0,
+        word.estado_validacion ?? 'validado',
+        word.creado_en ?? null,
+        word.actualizado_en ?? null
+      ]);
+
+      const detalles = word.detalles;
+      if (detalles && typeof detalles === 'object' && !Array.isArray(detalles)) {
+        for (const [tipo, valor] of Object.entries(detalles)) {
+          detalleRows.push([wid, String(tipo), typeof valor === 'string' ? valor : JSON.stringify(valor)]);
         }
-      });
-      loaded += chunk.length;
-      if (typeof onProgress === 'function') {
-        onProgress({
-          phase: 'catalog_seed',
-          page: Math.ceil(loaded / batchSize),
-          wordsLoaded: loaded,
-          totalWords: words.length,
-          hasMore: loaded < words.length
-        });
+      }
+
+      for (const ac of (word.acepciones || [])) {
+        acepcionRows.push([
+          Number(ac.id), wid, Number(ac.orden ?? 1), ac.definicion ?? '',
+          ac.dominio_semantico ?? null, ac.registro ?? 'estándar', ac.region ?? 'general'
+        ]);
+      }
+
+      for (const tr of (word.traducciones || [])) {
+        traduccionRows.push([
+          wid,
+          tr.palabra_destino_id ? Number(tr.palabra_destino_id) : null,
+          tr.termino ?? '',
+          tr.acepcion_id ? Number(tr.acepcion_id) : null,
+          tr.contexto ?? tr.contexto_uso ?? null,
+          tr.tipo_relacion ?? 'traduccion_valida',
+          tr.es_principal ? 1 : 0,
+          Number(tr.prioridad ?? 1),
+          tr.registro ?? 'estándar',
+          tr.region ?? 'general',
+          tr.notas_uso ?? null
+        ]);
+      }
+
+      for (const ex of (word.ejemplos || [])) {
+        ejemploRows.push([
+          wid,
+          ex.acepcion_id ? Number(ex.acepcion_id) : null,
+          ex.oracion_en ?? '',
+          ex.oracion_es ?? '',
+          ex.contexto_explicativo ?? null,
+          ex.dominio_tematico ?? null
+        ]);
+      }
+
+      for (const rel of (word.relaciones_lexicas || [])) {
+        relacionRows.push([
+          wid,
+          rel.termino_relacionado ?? '',
+          rel.palabra_relacionada_id ? Number(rel.palabra_relacionada_id) : null,
+          rel.idioma ?? word.idioma ?? 'en',
+          rel.tipo ?? 'relacionado',
+          rel.contexto ?? null,
+          rel.validado_para_ejercicio ? 1 : 0
+        ]);
+      }
+
+      for (const ff of (word.formas_flexionadas || [])) {
+        const normForm = TextNormalizer.stripDiacritics(TextNormalizer.normalize(ff.forma || ''));
+        flexionRows.push([
+          Number(ff.id), ff.forma, normForm, ff.idioma ?? word.idioma ?? 'en',
+          wid, ff.rasgos_morfologicos ?? '', ff.es_homografo ? 1 : 0
+        ]);
       }
     }
 
     const lastWordId = words.length > 0 ? Number(words[words.length - 1].id || 0) : 0;
+
     await this.sqlite.transaction(dbName, async () => {
+      if (seed?.reference_tables) {
+        await this.upsertReferenceTables(dbName, seed.reference_tables);
+        await this.setMeta(dbName, 'catalog_init_snapshot_cursor', snapshotCursor);
+      }
+
+      await this.batchInsertRows(
+        dbName,
+        `INSERT OR REPLACE INTO palabras
+           (id, termino, termino_normalizado, definicion, idioma, categoria_id, nivel_id, estado_nivel,
+            pronunciacion_ipa, audio_url, frecuencia_uso, registro_uso, region_uso, origen_api, estado_validacion, creado_en, actualizado_en)`,
+        palabraRows,
+        40
+      );
+      if (typeof onProgress === 'function') {
+        onProgress({ phase: 'catalog_seed', wordsLoaded: Math.round(words.length * 0.45), totalWords: words.length, hasMore: true });
+      }
+
+      await this.batchInsertRows(
+        dbName,
+        'INSERT OR REPLACE INTO detalles_gramaticales (palabra_id, tipo_detalle, valor)',
+        detalleRows,
+        80
+      );
+      await this.batchInsertRows(
+        dbName,
+        'INSERT OR REPLACE INTO acepciones (id, palabra_id, orden, definicion, dominio_semantico, registro, region)',
+        acepcionRows,
+        60
+      );
+      await this.batchInsertRows(
+        dbName,
+        `INSERT INTO traducciones
+           (palabra_origen_id, palabra_destino_id, termino_destino, acepcion_id, contexto_uso, tipo_relacion, es_principal, prioridad, registro, region, notas_uso)`,
+        traduccionRows,
+        50
+      );
+      if (typeof onProgress === 'function') {
+        onProgress({ phase: 'catalog_seed', wordsLoaded: Math.round(words.length * 0.8), totalWords: words.length, hasMore: true });
+      }
+
+      await this.batchInsertRows(
+        dbName,
+        'INSERT INTO ejemplos (palabra_id, acepcion_id, oracion_en, oracion_es, contexto_explicativo, dominio_tematico)',
+        ejemploRows,
+        60
+      );
+      await this.batchInsertRows(
+        dbName,
+        'INSERT INTO relaciones_lexicas (palabra_id, termino_relacionado, palabra_relacionada_id, idioma, tipo, contexto, validado_para_ejercicio)',
+        relacionRows,
+        60
+      );
+      await this.batchInsertRows(
+        dbName,
+        'INSERT OR REPLACE INTO formas_flexionadas (id, forma, forma_normalizada, idioma, lema_palabra_id, rasgos_morfologicos, es_homografo)',
+        flexionRows,
+        60
+      );
+
       await this.setMeta(dbName, 'catalog_init_after_id', lastWordId);
       await this.setMeta(dbName, 'catalog_init_complete', '1');
       await this.setMeta(dbName, 'catalog_cursor', snapshotCursor);
     });
 
-    return { seeded: true, wordsLoaded: loaded, snapshotCursor };
+    if (typeof onProgress === 'function') {
+      onProgress({ phase: 'catalog_seed', wordsLoaded: words.length, totalWords: words.length, hasMore: false });
+    }
+
+    return { seeded: true, wordsLoaded: words.length, snapshotCursor };
   }
 
   /**

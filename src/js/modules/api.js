@@ -201,6 +201,7 @@ export const ApiClient = {
     const deviceId = await this.getDeviceId();
     const res = await this.request('/api/auth/mobile/login', {
       method: 'POST',
+      timeout: 2000,
       body: JSON.stringify({
         email,
         password,
@@ -229,6 +230,7 @@ export const ApiClient = {
     const deviceId = await this.getDeviceId();
     const res = await this.request('/api/auth/mobile/register', {
       method: 'POST',
+      timeout: 2000,
       body: JSON.stringify({
         nombre,
         email,
