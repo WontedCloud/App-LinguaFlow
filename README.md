@@ -20,7 +20,7 @@ Aplicación Android **offline-first** para el aprendizaje y repaso de vocabulari
 
 ---
 
-## Guía rápida para el profesor (probar sin recompilar el APK)
+## Guía rápida (probar sin recompilar el APK)
 
 La aplicación incluye **dos modos de prueba sin recompilar el APK**:
 
