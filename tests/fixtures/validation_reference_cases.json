@@ -1,0 +1,67 @@
+[
+  {
+    "name": "exact_primary_match",
+    "input": "hermoso",
+    "translations": [
+      { "termino": "hermoso", "es_principal": true, "contexto": "general" },
+      { "termino": "bello", "es_principal": false, "contexto": "literario" }
+    ],
+    "expected_status": "correct",
+    "expected_valid": true
+  },
+  {
+    "name": "alternative_match",
+    "input": "  Bello! ",
+    "translations": [
+      { "termino": "hermoso", "es_principal": true, "contexto": "general" },
+      { "termino": "bello", "es_principal": false, "contexto": "literario" }
+    ],
+    "expected_status": "alternative",
+    "expected_valid": true
+  },
+  {
+    "name": "accent_insensitive_match",
+    "input": "cancion",
+    "translations": [
+      { "termino": "canción", "es_principal": true }
+    ],
+    "expected_status": "correct",
+    "expected_valid": true
+  },
+  {
+    "name": "preserve_enie_strictly",
+    "input": "ano",
+    "translations": [
+      { "termino": "año", "es_principal": true }
+    ],
+    "expected_status": "incorrect",
+    "expected_valid": false
+  },
+  {
+    "name": "minor_typo_transposition",
+    "input": "hemoso",
+    "translations": [
+      { "termino": "hermoso", "es_principal": true }
+    ],
+    "expected_status": "minor_typo",
+    "expected_valid": false
+  },
+  {
+    "name": "deceptive_partial_rejected",
+    "input": "car",
+    "translations": [
+      { "termino": "carpet", "es_principal": true }
+    ],
+    "expected_status": "incorrect",
+    "expected_valid": false
+  },
+  {
+    "name": "empty_input_rejected",
+    "input": "   ",
+    "translations": [
+      { "termino": "learn", "es_principal": true }
+    ],
+    "expected_status": "incorrect",
+    "expected_valid": false
+  }
+]

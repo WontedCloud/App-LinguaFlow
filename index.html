@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light" class="h-full bg-slate-50">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>LinguaFlow - Vocabulario Inglés ↔ Español</title>
+  <meta name="description" content="Aprende vocabulario en inglés con validación inteligente, fichas gramaticales y repetición espaciada.">
+  <link rel="stylesheet" href="./assets/css/tailwind.min.css">
+  <link rel="stylesheet" href="./assets/css/app.css">
+</head>
+<body class="flex flex-col lf-shell-pb text-slate-800 antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Barra Superior Móvil/Desktop -->
+  <header id="app-header" class="sticky top-0 z-40 lf-app-header bg-white/95 backdrop-blur-md border-b border-slate-200/80 transition-all">
+    <div class="max-w-7xl mx-auto px-4 py-2">
+      <div class="flex items-center justify-between gap-2">
+        <a href="#inicio" class="flex items-center gap-2.5 group min-w-0" aria-label="LinguaFlow Inicio">
+          <div class="w-9 h-9 rounded-xl overflow-hidden shadow-md shrink-0" style="background-color: #1B1822;">
+            <img src="./assets/img/linguaflow-icon.jpg" alt="Logo LinguaFlow" class="w-full h-full object-cover" style="transform: scale(1.16);" />
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="text-base sm:text-lg font-extrabold tracking-tight text-slate-800 leading-none">Lingua<span style="color: var(--primary);">Flow</span></span>
+            <span class="text-[10px] font-semibold text-slate-500 tracking-wider uppercase mt-0.5 truncate" data-i18n="nav.brand_sub">Inglés ↔ Español</span>
+          </div>
+        </a>
+
+        <button type="button" id="btn-open-login" data-i18n-aria="nav.my_account" aria-label="Cuenta de usuario" class="lf-touch-target px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold text-xs sm:text-sm rounded-xl transition-all shadow-sm flex items-center gap-1.5 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          <span data-i18n="nav.my_account">Mi Cuenta</span>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 mt-2 pt-1.5 border-t border-slate-100">
+        <span id="sync-status-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600" title="Estado de sincronización">
+          <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span id="sync-status-text">Local</span>
+        </span>
+        <div class="inline-flex items-center gap-1 bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full" data-i18n-title="nav.streak_title" title="Racha activa de estudio">
+          <span aria-hidden="true">🔥</span>
+          <span id="nav-streak-counter">0 días</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Pantalla Obligatoria de Bienvenida / Primer Acceso (Sin invitado) -->
+  <section id="view-welcome-auth" class="fixed inset-0 z-50 hidden lf-welcome-shell overflow-y-auto" aria-label="Autenticación de LinguaFlow">
+    <div class="lf-safe-fullscreen max-w-md mx-auto flex flex-col justify-center gap-5">
+      <div class="flex flex-col items-center text-center gap-2 px-1">
+        <div class="rounded-2xl overflow-hidden shadow-lg shrink-0" style="width: 60px; height: 60px; background-color: #1B1822;">
+          <img src="./assets/img/linguaflow-icon.jpg" alt="Logo de LinguaFlow" class="w-full h-full object-cover" style="transform: scale(1.16);" />
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight mt-1">Lingua<span style="color: var(--primary);">Flow</span></h1>
+        <p class="text-xs sm:text-sm max-w-xs" style="color: var(--muted);">Inicia sesión o crea tu cuenta para descargar el diccionario inglés–español y practicar sin conexión.</p>
+      </div>
+
+      <article class="lf-welcome-card p-5 sm:p-6 flex flex-col gap-4">
+        <div class="lf-welcome-tabs grid grid-cols-2 gap-1" role="tablist" aria-label="Opciones de acceso">
+          <button type="button" id="welcome-tab-login" role="tab" aria-selected="true" aria-controls="welcome-form-login" class="lf-welcome-tab lf-welcome-tab-active text-sm text-center">Iniciar Sesión</button>
+          <button type="button" id="welcome-tab-register" role="tab" aria-selected="false" aria-controls="welcome-form-register" class="lf-welcome-tab lf-welcome-tab-inactive text-sm text-center">Crear Cuenta</button>
+        </div>
+
+        <div id="welcome-auth-error" role="alert" class="hidden flex items-start gap-2.5 p-3 rounded-xl text-xs font-semibold animate-tab-panel" style="background-color: var(--error-bg); color: var(--error); border: 1px solid var(--error);">
+          <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+          <span id="welcome-auth-error-msg" class="flex-1"></span>
+        </div>
+
+        <form id="welcome-form-login" class="flex flex-col gap-3.5 animate-tab-panel">
+          <label class="flex flex-col gap-1.5 w-full">
+            <span class="text-xs font-semibold" style="color: var(--text);">Correo Electrónico</span>
+            <div class="relative flex items-center">
+              <svg class="w-5 h-5 absolute left-3.5 pointer-events-none" style="color: var(--muted);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              <input type="email" id="welcome-login-email" autocomplete="email" inputmode="email" required placeholder="tu@correo.com" class="lf-welcome-input pl-11 pr-4 py-3 text-sm" />
+            </div>
+          </label>
+          <label class="flex flex-col gap-1.5 w-full">
+            <span class="text-xs font-semibold" style="color: var(--text);">Contraseña</span>
+            <div class="relative flex items-center">
+              <svg class="w-5 h-5 absolute left-3.5 pointer-events-none" style="color: var(--muted);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+              <input type="password" id="welcome-login-password" autocomplete="current-password" required placeholder="••••••••" class="lf-welcome-input pl-11 pr-12 py-3 text-sm" />
+              <button type="button" data-toggle-password="welcome-login-password" aria-label="Mostrar u ocultar contraseña" class="lf-touch-target absolute right-0 inline-flex items-center justify-center rounded-full" style="color: var(--muted);">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+              </button>
+            </div>
+          </label>
+          <button type="submit" class="lf-btn-primary w-full px-5 mt-1 text-sm shadow-md inline-flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            <span>Entrar y sincronizar</span>
+          </button>
+        </form>
+
+        <form id="welcome-form-register" class="flex flex-col gap-3.5 hidden animate-tab-panel">
+          <label class="flex flex-col gap-1.5 w-full">
+            <span class="text-xs font-semibold" style="color: var(--text);">Nombre Completo</span>
+            <div class="relative flex items-center">
+              <svg class="w-5 h-5 absolute left-3.5 pointer-events-none" style="color: var(--muted);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+              <input type="text" id="welcome-reg-name" autocomplete="name" required minlength="2" maxlength="100" placeholder="Tu nombre" class="lf-welcome-input pl-11 pr-4 py-3 text-sm" />
+            </div>
+          </label>
+          <label class="flex flex-col gap-1.5 w-full">
+            <span class="text-xs font-semibold" style="color: var(--text);">Correo Electrónico</span>
+            <div class="relative flex items-center">
+              <svg class="w-5 h-5 absolute left-3.5 pointer-events-none" style="color: var(--muted);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              <input type="email" id="welcome-reg-email" autocomplete="email" inputmode="email" required maxlength="191" placeholder="tu@correo.com" class="lf-welcome-input pl-11 pr-4 py-3 text-sm" />
+            </div>
+          </label>
+          <label class="flex flex-col gap-1.5 w-full">
+            <span class="text-xs font-semibold" style="color: var(--text);">Nivel Inicial (CEFR)</span>
+            <select id="welcome-reg-level" class="lf-welcome-input px-4 py-3 text-sm font-medium">
+              <option value="A1">A1 — Principiante</option>
+              <option value="A2">A2 — Elemental</option>
+              <option value="B1">B1 — Intermedio</option>
+              <option value="B2">B2 — Intermedio Alto</option>
+              <option value="C1">C1 — Avanzado</option>
+              <option value="C2">C2 — Maestría</option>
+            </select>
+          </label>
+          <label class="flex flex-col gap-1.5 w-full">
+            <span class="text-xs font-semibold" style="color: var(--text);">Contraseña (Mín. 8 caracteres)</span>
+            <div class="relative flex items-center">
+              <svg class="w-5 h-5 absolute left-3.5 pointer-events-none" style="color: var(--muted);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+              <input type="password" id="welcome-reg-password" autocomplete="new-password" required minlength="8" maxlength="128" placeholder="••••••••" class="lf-welcome-input pl-11 pr-12 py-3 text-sm" />
+              <button type="button" data-toggle-password="welcome-reg-password" aria-label="Mostrar u ocultar contraseña" class="lf-touch-target absolute right-0 inline-flex items-center justify-center rounded-full" style="color: var(--muted);">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+              </button>
+            </div>
+          </label>
+          <button type="submit" class="lf-btn-primary w-full px-5 mt-1 text-sm shadow-md inline-flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            <span>Crear cuenta y descargar</span>
+          </button>
+        </form>
+      </article>
+
+      <div class="flex items-center justify-center gap-2 px-3 text-center text-xs" style="color: var(--muted);">
+        <svg class="w-4 h-4 shrink-0" style="color: var(--success);" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <span>Tu progreso se guarda cifrado en el dispositivo y se sincroniza al volver en línea.</span>
+      </div>
+
+      <!-- Configuración rápida de URL del servidor (desarrollo / evaluación sin recompilar) -->
+      <div id="welcome-server-config-wrap" class="w-full text-center">
+        <button type="button" id="welcome-server-config-toggle" class="min-h-[44px] px-3 py-1.5 text-xs font-semibold underline opacity-80 hover:opacity-100" style="color: var(--muted);">
+          Configurar URL del servidor
+        </button>
+        <div id="welcome-server-config-panel" class="hidden mt-2 p-4 rounded-2xl text-left space-y-2.5" style="background-color: var(--surface); border: 1px solid var(--border);">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold" style="color: var(--text);">Servidor API REST</span>
+            <span id="welcome-server-current-url" class="font-mono text-[11px] truncate max-w-[190px]" style="color: var(--primary);"></span>
+          </div>
+          <input type="url" id="welcome-server-url-input" placeholder="http://10.0.2.2:8000" class="lf-welcome-input text-xs font-mono" />
+          <div class="flex flex-wrap gap-2">
+            <button type="button" data-server-preset="http://10.0.2.2:8000" class="min-h-[40px] px-2.5 py-1 rounded-xl text-[11px] font-bold" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              Emulador (10.0.2.2)
+            </button>
+            <button type="button" data-server-preset="http://127.0.0.1:8000" class="min-h-[40px] px-2.5 py-1 rounded-xl text-[11px] font-bold" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              USB (adb reverse)
+            </button>
+            <button type="button" id="btn-save-server-url" class="min-h-[40px] ml-auto px-3.5 py-1 rounded-xl text-xs font-bold text-white" style="background-color: var(--primary);">
+              Aplicar
+            </button>
+          </div>
+          <p id="welcome-server-config-status" class="hidden text-[11px] font-semibold" style="color: var(--success);"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pantalla de Descarga Inicial / Preparación Offline -->
+  <section id="view-bootstrap" class="fixed inset-0 z-50 hidden lf-welcome-shell overflow-y-auto animate-tab-panel" aria-label="Descarga inicial offline">
+    <div class="lf-safe-fullscreen max-w-md mx-auto flex flex-col justify-center">
+      <article class="lf-welcome-card p-6 flex flex-col items-center text-center gap-4">
+        <div class="w-16 h-16 rounded-2xl flex items-center justify-center animate-sync-icon" style="background-color: var(--success-bg); color: var(--success);">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" /></svg>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold" style="color: var(--text);">Preparando tu modo offline</h2>
+          <p id="bootstrap-status-text" class="text-xs sm:text-sm mt-1" style="color: var(--muted);">Descargando catálogo de vocabulario y tu progreso...</p>
+        </div>
+        <div class="w-full h-3 rounded-full overflow-hidden" style="background-color: var(--surface-alt);">
+          <div id="bootstrap-progress-bar" class="h-full rounded-full progress-bar-fill progress-shimmer relative overflow-hidden" style="width: 12%; background-color: var(--success);"></div>
+        </div>
+        <p id="bootstrap-detail-text" class="text-xs font-mono font-semibold" style="color: var(--primary);">Conectando con el servidor...</p>
+        <p id="bootstrap-error-text" class="hidden w-full text-xs font-semibold rounded-xl p-3 text-left" style="background-color: var(--error-bg); color: var(--error); border: 1px solid var(--error);"></p>
+        <div id="bootstrap-actions" class="hidden w-full flex flex-col gap-2.5 pt-1">
+          <button type="button" id="btn-bootstrap-retry" class="lf-btn-primary w-full px-5 text-sm inline-flex items-center justify-center gap-2">Reintentar descarga</button>
+          <button type="button" id="btn-bootstrap-logout" class="lf-touch-target w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl">Cambiar cuenta</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Contenido Principal SPA -->
+  <main id="main-content" class="flex-grow">
+
+    <!-- 1. PRÁCTICA -->
+    <section id="view-practicar" class="view-section py-4 sm:py-6 max-w-3xl mx-auto px-4">
+      <div id="custom-review-banner" class="hidden mb-4 px-4 py-3 rounded-2xl bg-indigo-950 text-white border border-indigo-700/70 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2 font-bold">
+          <span aria-hidden="true">🎯</span>
+          <span id="custom-review-banner-text">Centro de Repaso Personalizado</span>
+        </div>
+        <button type="button" id="btn-exit-custom-review" class="min-h-[48px] px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold transition-colors active:scale-95" data-i18n="practice.custom_session_exit">
+          Salir al modo libre
+        </button>
+      </div>
+
+      <!-- Barra de controles y estadísticas de sesión -->
+      <div class="lf-dash-card rounded-3xl p-4 mb-4 flex flex-col gap-3 stagger-card stagger-1">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1 min-w-0">
+            <label for="exercise-mode" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-muted);" data-i18n="practice.mode_label">Modo:</label>
+            <select id="exercise-mode" class="w-full min-h-[48px] text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 transition-colors" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="random" data-i18n="practice.mode_random">🔀 Aleatoria</option>
+              <option value="es_en" data-i18n="practice.mode_es_en">🇪🇸 ES ➔ 🇬🇧 EN</option>
+              <option value="en_es" data-i18n="practice.mode_en_es">🇬🇧 EN ➔ 🇪🇸 ES</option>
+            </select>
+          </div>
+
+          <div class="flex flex-col gap-1 min-w-0">
+            <label for="exercise-level" class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-muted);" data-i18n="practice.level_label">Nivel:</label>
+            <select id="exercise-level" class="w-full min-h-[48px] text-xs sm:text-sm font-semibold rounded-xl px-3 py-2 focus:outline-none focus:ring-2 transition-colors" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="all" data-i18n="practice.level_all">Todos</option>
+              <option value="A1">A1</option>
+              <option value="A2">A2</option>
+              <option value="B1">B1</option>
+              <option value="B2">B2</option>
+              <option value="C1">C1</option>
+              <option value="C2">C2</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-3 text-xs" style="border-top: 1px solid var(--border);">
+          <div class="rounded-xl px-3 py-2 flex flex-col items-center justify-center text-center" style="background-color: var(--surface-alt);">
+            <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">Racha</span>
+            <span id="session-streak" class="font-mono font-extrabold text-sm tabular-nums" style="color: var(--text);">0 🔥</span>
+          </div>
+          <div class="rounded-xl px-3 py-2 flex flex-col items-center justify-center text-center" style="background-color: var(--surface-alt);">
+            <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">Precisión</span>
+            <span id="session-accuracy" class="font-mono font-extrabold text-sm tabular-nums" style="color: var(--success);">100%</span>
+          </div>
+          <div class="rounded-xl px-3 py-2 flex flex-col items-center justify-center text-center" style="background-color: var(--surface-alt);">
+            <span class="text-[10px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">Total</span>
+            <span id="session-total" class="font-mono font-extrabold text-sm tabular-nums" style="color: var(--text);">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjeta principal de ejercicio -->
+      <div id="exercise-container" class="lf-dash-card rounded-3xl p-5 sm:p-7 transition-all duration-300 stagger-card stagger-2">
+        <div id="exercise-prompt-card" class="flex flex-col gap-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="prompt-lang-label" class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full" style="background-color: var(--surface-alt); color: var(--primary); border: 1px solid var(--border);">
+              Español ➔ Inglés
+            </span>
+            <div class="inline-flex items-center gap-1.5">
+              <span id="prompt-category" class="text-xs uppercase font-semibold px-2.5 py-1 rounded-full badge-verb">
+                Verbo
+              </span>
+              <span id="prompt-level" class="text-xs font-extrabold px-2.5 py-1 rounded-full badge-cefr-a1">
+                A1
+              </span>
+            </div>
+          </div>
+
+          <div class="rounded-2xl px-4 py-6 flex flex-col items-center justify-center gap-2.5 text-center" style="background-color: var(--surface-alt); border: 1px solid var(--border);">
+            <div class="flex items-center justify-center gap-3 w-full">
+              <h2 id="prompt-term" class="text-3xl sm:text-5xl font-black tracking-tight text-balance" style="color: var(--text);">
+                —
+              </h2>
+              <button type="button" id="btn-prompt-audio" data-i18n-aria="practice.listen_aria" aria-label="Escuchar pronunciación"
+                class="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full inline-flex items-center justify-center shrink-0 active:scale-95 transition-all"
+                style="background-color: var(--surface); color: var(--primary); border: 1px solid var(--border);">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+              </button>
+            </div>
+            <p class="text-xs leading-relaxed" style="color: var(--text-muted);" data-i18n="practice.prompt_instruction">
+              Escribe la traducción correspondiente en el recuadro inferior
+            </p>
+          </div>
+        </div>
+
+        <form id="exercise-form" class="mt-5 space-y-4" autocomplete="off">
+          <div>
+            <label for="exercise-input" class="sr-only" data-i18n="practice.input_placeholder">Escribe tu traducción</label>
+            <input
+              type="text"
+              id="exercise-input"
+              name="user_answer"
+              data-i18n-placeholder="practice.input_placeholder"
+              class="exercise-input w-full min-h-[52px] px-4 py-3.5 text-center text-base font-semibold rounded-2xl transition-all"
+              style="background-color: var(--surface-alt); color: var(--text); border: 2px solid var(--border);"
+              placeholder="Escribe aquí tu respuesta..."
+              required
+            />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <button type="button" id="btn-skip-word" data-i18n="practice.btn_unsure"
+              class="min-h-[48px] px-3 py-3 font-bold text-sm rounded-2xl transition-all active:scale-95 flex items-center justify-center text-center"
+              style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              No estoy seguro
+            </button>
+            <button type="submit" id="btn-submit-answer"
+              class="lf-btn-primary min-h-[48px] px-4 py-3 text-sm sm:text-base rounded-2xl flex items-center justify-center gap-2">
+              <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7" />
+              </svg>
+              <span data-i18n="practice.btn_check">Comprobar</span>
+            </button>
+          </div>
+        </form>
+
+        <div id="exercise-feedback-panel" role="status" aria-live="polite" class="hidden"></div>
+
+        <div id="exercise-next-container" class="hidden mt-4">
+          <button type="button" id="btn-next-word"
+            class="lf-btn-primary w-full min-h-[48px] px-6 py-3.5 font-bold text-base rounded-2xl flex items-center justify-center gap-2">
+            <span data-i18n="practice.btn_next">Siguiente palabra</span>
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </button>
+        </div>
+
+        <div id="exercise-grammar-container" class="hidden mt-5"></div>
+      </div>
+    </section>
+
+    <!-- 2. INICIO / DASHBOARD -->
+    <section id="view-inicio" class="view-section py-5 sm:py-8 max-w-5xl mx-auto px-4 hidden">
+      <div id="dashboard-container">
+        <div class="py-12 text-center text-slate-400">
+          <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mb-3"></div>
+          <p class="text-sm font-medium" data-i18n="dashboard.loading">Cargando tu panel personalizado...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DICCIONARIO -->
+    <section id="view-diccionario" class="view-section py-4 sm:py-6 max-w-6xl mx-auto px-4 hidden">
+      <div class="stagger-card stagger-1 mb-4 flex flex-col gap-2">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight leading-tight" style="color: var(--text);" data-i18n="dictionary.title">Espacio Personal de Diccionario y Repaso</h1>
+            <p class="text-xs sm:text-sm mt-1" style="color: var(--text-muted);" data-i18n="dictionary.subtitle">Explora el catálogo bilingüe, gestiona tu vocabulario personal y entrena palabras específicas.</p>
+          </div>
+          <div id="dict-catalog-global-badge" class="text-xs font-semibold px-3 py-1.5 rounded-full self-start" style="background-color: var(--surface-alt); color: var(--primary); border: 1px solid var(--border);">
+            Catálogo
+          </div>
+        </div>
+      </div>
+
+      <div class="stagger-card stagger-2 rounded-2xl p-1.5 mb-4 grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)_minmax(0,0.85fr)] gap-1.5" style="background-color: var(--surface); border: 1px solid var(--border);" role="tablist">
+        <button type="button" id="tab-btn-dict-explore" data-dict-tab="explore" role="tab" aria-selected="true" class="dict-space-tab min-w-0 min-h-[48px] px-2 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all bg-indigo-600 text-white shadow-xs flex items-center justify-center gap-1.5 active:scale-[0.98]">
+          <span>🔎</span>
+          <span class="truncate" data-i18n="dictionary.tab_explore">Explorar</span>
+        </button>
+        <button type="button" id="tab-btn-dict-personal" data-dict-tab="personal" role="tab" aria-selected="false" class="dict-space-tab min-w-0 min-h-[48px] px-2 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 flex items-center justify-center gap-1.5 active:scale-[0.98]">
+          <span>📘</span>
+          <span class="truncate" data-i18n="dictionary.tab_personal">Mi diccionario</span>
+          <span id="dict-personal-total-pill" class="hidden text-[11px] font-extrabold px-1.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 tabular-nums">0</span>
+        </button>
+        <button type="button" id="tab-btn-dict-review" data-dict-tab="review" role="tab" aria-selected="false" class="dict-space-tab min-w-0 min-h-[48px] px-2 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all text-slate-600 flex items-center justify-center gap-1.5 active:scale-[0.98]">
+          <span>🎯</span>
+          <span class="truncate" data-i18n="dictionary.tab_review">Repaso</span>
+        </button>
+      </div>
+
+      <div id="dict-panel-explore" class="dict-space-panel space-y-4">
+        <div class="lf-dash-card rounded-3xl p-4 space-y-3 stagger-card stagger-2">
+          <div class="relative">
+            <label for="dict-search-input" class="sr-only" data-i18n="dictionary.search_placeholder">Buscar término</label>
+            <input type="text" id="dict-search-input" data-i18n-placeholder="dictionary.search_placeholder" placeholder="Buscar término en español o inglés..." class="w-full min-h-[48px] pl-11 pr-4 py-3 rounded-2xl text-sm focus:outline-none focus:ring-2 transition-all" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);" />
+            <div class="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--text-muted);">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <select id="dict-lang-filter" class="min-h-[48px] text-xs font-semibold rounded-xl px-3 py-2" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="all" data-i18n="dictionary.lang_all">ES & EN</option>
+              <option value="es" data-i18n="dictionary.lang_es">Español</option>
+              <option value="en" data-i18n="dictionary.lang_en">Inglés</option>
+            </select>
+            <select id="dict-level-filter" class="min-h-[48px] text-xs font-semibold rounded-xl px-3 py-2" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="all" data-i18n="dictionary.level_all">Niveles</option>
+              <option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option>
+              <option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option>
+              <option value="PEND" data-i18n="dictionary.level_pend">Pendiente</option>
+            </select>
+            <select id="dict-category-filter" class="col-span-2 sm:col-span-1 min-h-[48px] text-xs font-semibold rounded-xl px-3 py-2" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="all" data-i18n="categories_plural.all">Categorías</option>
+              <option value="noun" data-i18n="categories_plural.noun">Sustantivos</option>
+              <option value="verb" data-i18n="categories_plural.verb">Verbos</option>
+              <option value="adjective" data-i18n="categories_plural.adjective">Adjetivos</option>
+              <option value="adverb" data-i18n="categories_plural.adverb">Adverbios</option>
+              <option value="preposition" data-i18n="categories_plural.preposition">Preposiciones</option>
+              <option value="pronoun" data-i18n="categories_plural.pronoun">Pronombres</option>
+              <option value="conjunction" data-i18n="categories_plural.conjunction">Conjunciones</option>
+              <option value="phrasal_verb" data-i18n="categories_plural.phrasal_verb">Phrasal Verbs</option>
+              <option value="expression" data-i18n="categories_plural.expression">Expresiones</option>
+            </select>
+            <select id="dict-sort-filter" class="min-h-[48px] text-xs font-semibold rounded-xl px-3 py-2" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="relevance" data-i18n="dictionary.sort_relevance">Relevancia</option>
+              <option value="alpha_asc" data-i18n="dictionary.sort_alpha_asc">A → Z</option>
+              <option value="alpha_desc" data-i18n="dictionary.sort_alpha_desc">Z → A</option>
+              <option value="level_asc" data-i18n="dictionary.sort_level_asc">A1 → C2</option>
+              <option value="level_desc" data-i18n="dictionary.sort_level_desc">C2 → A1</option>
+            </select>
+            <select id="dict-perpage-filter" class="min-h-[48px] text-xs font-semibold rounded-xl px-3 py-2" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="20">20 / pág.</option>
+              <option value="30">30 / pág.</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs" style="border-top: 1px solid var(--border);">
+            <span id="dict-showing-counter" class="font-bold" style="color: var(--text);">Cargando catálogo...</span>
+            <span id="dict-page-indicator" class="font-mono font-medium" style="color: var(--text-muted);"></span>
+          </div>
+        </div>
+
+        <div id="dict-results-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+        <div id="dict-pagination-bar" class="hidden pt-2 text-center">
+          <button type="button" id="btn-dict-load-more" class="w-full sm:w-auto min-h-[48px] px-6 py-3 font-bold text-sm rounded-2xl active:scale-95 transition-transform" style="background-color: var(--surface); color: var(--primary); border: 1px solid var(--border);">
+            <span data-i18n="dictionary.btn_load_more">Cargar más palabras</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="dict-panel-personal" class="dict-space-panel hidden space-y-5">
+        <div id="personal-dict-container"></div>
+      </div>
+
+      <div id="dict-panel-review" class="dict-space-panel hidden space-y-5">
+        <div id="review-center-container"></div>
+      </div>
+
+      <div id="dict-card-modal" role="dialog" aria-modal="true" aria-labelledby="dict-card-modal-title" class="fixed inset-0 z-50 flex items-center justify-center lf-modal-overlay bg-slate-900/75 backdrop-blur-sm hidden">
+        <div id="dict-card-modal-dialog" class="relative w-full max-w-2xl lf-modal-dialog rounded-3xl p-4 sm:p-6 shadow-2xl" style="background-color: var(--surface); border: 1px solid var(--border);">
+          <div class="flex items-center justify-between pb-3 mb-3" style="border-bottom: 1px solid var(--border);">
+            <h2 id="dict-card-modal-title" class="text-sm font-extrabold uppercase tracking-wider" style="color: var(--primary);" data-i18n="dictionary.modal_card_title">Ficha Gramatical Completa</h2>
+            <button type="button" id="btn-close-dict-card-modal" class="lf-touch-target w-12 h-12 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center" style="background-color: var(--surface-alt); color: var(--text);" aria-label="Cerrar ficha">✕</button>
+          </div>
+          <div id="dict-card-modal-body"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. FAVORITOS -->
+    <section id="view-favoritos" class="view-section py-5 sm:py-8 max-w-5xl mx-auto px-4 hidden">
+      <div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-3xl font-extrabold text-slate-800 tracking-tight" data-i18n="favorites.title">Palabras Favoritas</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1" data-i18n="favorites.subtitle">Colección de palabras con seguimiento prioritario.</p>
+        </div>
+        <a href="#practicar" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-sm flex items-center gap-2 self-start">
+          <span data-i18n="favorites.practice_btn">Practicar</span>
+        </a>
+      </div>
+      <div id="favorites-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- 5. PROGRESO -->
+    <section id="view-progreso" class="view-section py-4 sm:py-6 max-w-5xl mx-auto px-4 hidden">
+      <div class="stagger-card stagger-1 mb-4">
+        <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--text);" data-i18n="progress.title">Mi Progreso y Retención</h1>
+        <p class="text-xs sm:text-sm mt-1" style="color: var(--text-muted);" data-i18n="progress.subtitle">Análisis de tu curva de aprendizaje y dominio de vocabulario.</p>
+      </div>
+      <div id="progress-container"></div>
+    </section>
+
+    <!-- 6. AJUSTES -->
+    <section id="view-configuracion" class="view-section py-4 sm:py-6 max-w-3xl mx-auto px-4 hidden">
+      <div class="stagger-card stagger-1 mb-5">
+        <h1 class="text-xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--text);" data-i18n="settings.title">Ajustes y Personalización</h1>
+        <p class="text-xs sm:text-sm mt-1" style="color: var(--text-muted);" data-i18n="settings.subtitle">Configura idioma, tema visual, voz y objetivos de estudio.</p>
+      </div>
+
+      <form id="settings-form" class="space-y-4">
+        <!-- 1. Idioma y Tema Visual -->
+        <div class="lf-dash-card rounded-3xl p-5 space-y-4 stagger-card stagger-2">
+          <div>
+            <h2 class="text-base font-extrabold" style="color: var(--text);" data-i18n="settings.ui_section_title">Idioma de Interfaz y Tema Visual</h2>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label for="setting-ui-lang" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);" data-i18n="settings.ui_lang_label">Idioma de la Interfaz</label>
+              <select id="setting-ui-lang" name="idioma_interfaz" class="w-full min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <option value="es" data-i18n="settings.ui_lang_es">Español</option>
+                <option value="en" data-i18n="settings.ui_lang_en">English</option>
+              </select>
+            </div>
+
+            <div>
+              <span class="block text-xs font-bold mb-2" style="color: var(--text-muted);" data-i18n="settings.theme_label">Tema Visual</span>
+              <input type="hidden" id="setting-theme" name="tema_visual" value="light" />
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" data-theme-choice="light" aria-pressed="true" class="min-h-[48px] p-3 rounded-2xl text-left flex items-center gap-2 transition-transform active:scale-[0.98]" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                  <span aria-hidden="true">☀️</span>
+                  <span class="text-xs font-extrabold" data-i18n="settings.theme_light">Claro</span>
+                </button>
+                <button type="button" data-theme-choice="dark" aria-pressed="false" class="min-h-[48px] p-3 rounded-2xl text-left flex items-center gap-2 transition-transform active:scale-[0.98]" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                  <span aria-hidden="true">🌙</span>
+                  <span class="text-xs font-extrabold" data-i18n="settings.theme_dark">Oscuro</span>
+                </button>
+                <button type="button" data-theme-choice="neon" aria-pressed="false" class="min-h-[48px] p-3 rounded-2xl text-left flex items-center gap-2 transition-transform active:scale-[0.98]" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                  <span aria-hidden="true">⚡</span>
+                  <span class="text-xs font-extrabold" data-i18n="settings.theme_neon">Neón</span>
+                </button>
+                <button type="button" data-theme-choice="ocean" aria-pressed="false" class="min-h-[48px] p-3 rounded-2xl text-left flex items-center gap-2 transition-transform active:scale-[0.98]" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                  <span aria-hidden="true">🌊</span>
+                  <span class="text-xs font-extrabold" data-i18n="settings.theme_ocean">Océano</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Estudio y Nivel -->
+        <div class="lf-dash-card rounded-3xl p-5 space-y-4 stagger-card stagger-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="setting-level" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);" data-i18n="settings.level_label">Nivel de Inglés (CEFR)</label>
+              <select id="setting-level" name="nivel_actual" class="w-full min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <option value="A1">A1 - Principiante</option>
+                <option value="A2">A2 - Elemental</option>
+                <option value="B1">B1 - Intermedio</option>
+                <option value="B2">B2 - Intermedio Alto</option>
+                <option value="C1">C1 - Avanzado</option>
+                <option value="C2">C2 - Maestría</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="setting-daily-goal" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);" data-i18n="settings.daily_goal_label">Meta Diaria de Vocabulario</label>
+              <input type="number" id="setting-daily-goal" name="meta_diaria" min="5" max="100" value="20" class="w-full min-h-[48px] text-center text-base font-extrabold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--primary); border: 2px solid var(--border);" />
+            </div>
+          </div>
+
+          <div>
+            <label for="setting-direction" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);" data-i18n="settings.direction_label">Modalidad Preferida</label>
+            <select id="setting-direction" name="direccion_ejercicios" class="w-full min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="ambas" data-i18n="settings.direction_both">Ambas direcciones</option>
+              <option value="es_en" data-i18n="settings.direction_es_en">Español ➔ Inglés</option>
+              <option value="en_es" data-i18n="settings.direction_en_es">Inglés ➔ Español</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 3. Voz y Pronunciación -->
+        <div class="lf-dash-card rounded-3xl p-5 space-y-4 stagger-card stagger-4">
+          <h3 class="text-base font-extrabold" style="color: var(--text);" data-i18n="settings.audio_title">Voz y Pronunciación</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <label class="min-h-[48px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <span data-i18n="settings.auto_voice_label">Voz automática</span>
+              <input type="checkbox" id="setting-auto-voice" name="voz_automatica" checked class="accent-indigo-600 w-5 h-5" />
+            </label>
+            <label class="min-h-[48px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <span data-i18n="settings.read_prompt_label">Leer palabra</span>
+              <input type="checkbox" id="setting-read-prompt" name="leer_palabra_al_aparecer" checked class="accent-indigo-600 w-5 h-5" />
+            </label>
+            <label class="min-h-[48px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <span data-i18n="settings.read_answer_label">Leer respuesta</span>
+              <input type="checkbox" id="setting-read-answer" name="leer_respuesta_correcta" checked class="accent-indigo-600 w-5 h-5" />
+            </label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <select id="setting-accent" name="acento_preferido" class="min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="en-US">English (en-US)</option>
+              <option value="en-GB">English (en-GB)</option>
+            </select>
+            <select id="setting-es-variant" name="variante_espanol" class="min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+              <option value="es-ES">Español (es-ES)</option>
+              <option value="es-MX">Español (es-MX)</option>
+              <option value="es-419">Español (es-419)</option>
+            </select>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1.5" style="color: var(--text-muted);">
+              <label for="setting-speed" data-i18n="settings.speed_label">Velocidad:</label>
+              <span id="setting-speed-val" class="font-mono font-bold px-2 py-0.5 rounded-full" style="background-color: var(--surface-alt); color: var(--primary);">0.85x</span>
+            </div>
+            <input type="range" id="setting-speed" name="velocidad_audio" min="0.5" max="1.5" step="0.05" value="0.85" class="w-full min-h-[44px] accent-indigo-600 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- 4. Express Lock Lesson -->
+        <div class="lf-dash-card rounded-3xl p-5 space-y-4 stagger-card stagger-5" id="settings-express-lock-section">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-base font-extrabold" style="color: var(--text);">Express Lock Lesson</h3>
+              <p class="text-xs" style="color: var(--text-muted);">Práctica express al abrir la app antes de entrar al Dashboard.</p>
+            </div>
+            <label class="min-h-[48px] inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-bold cursor-pointer shrink-0" style="background-color: var(--surface-alt); color: var(--primary); border: 1px solid var(--border);">
+              <input type="checkbox" id="express-lock-enabled" class="accent-purple-600 w-5 h-5" />
+              <span>Activar</span>
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="express-lock-preset" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Cantidad de preguntas</label>
+              <select id="express-lock-preset" class="w-full min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <option value="5">5 preguntas</option>
+                <option value="10">10 preguntas</option>
+                <option value="15">15 preguntas</option>
+                <option value="20">20 preguntas</option>
+                <option value="custom">Personalizado</option>
+              </select>
+            </div>
+            <div id="express-lock-custom-wrap" class="hidden">
+              <label for="express-lock-custom-count" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Cantidad personalizada (1-100)</label>
+              <input type="number" id="express-lock-custom-count" min="1" max="100" value="5" class="w-full min-h-[48px] text-sm font-bold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="express-lock-selection" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Criterio de selección</label>
+              <select id="express-lock-selection" class="w-full min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <option value="random">Aleatoria</option>
+                <option value="most_errors">Palabras con más errores</option>
+                <option value="due_review">Palabras pendientes de repaso</option>
+              </select>
+            </div>
+            <div>
+              <label for="express-lock-direction" class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Dirección</label>
+              <select id="express-lock-direction" class="w-full min-h-[48px] text-sm font-semibold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <option value="en_es">Inglés ➔ Español</option>
+                <option value="es_en">Español ➔ Inglés</option>
+                <option value="ambas">Ambas</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Nivel CEFR (vacío = todos)</span>
+            <div id="express-lock-levels" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              <label class="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="A1" class="express-level-cb accent-purple-600 w-4 h-4" /> A1
+              </label>
+              <label class="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="A2" class="express-level-cb accent-purple-600 w-4 h-4" /> A2
+              </label>
+              <label class="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="B1" class="express-level-cb accent-purple-600 w-4 h-4" /> B1
+              </label>
+              <label class="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="B2" class="express-level-cb accent-purple-600 w-4 h-4" /> B2
+              </label>
+              <label class="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="C1" class="express-level-cb accent-purple-600 w-4 h-4" /> C1
+              </label>
+              <label class="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="C2" class="express-level-cb accent-purple-600 w-4 h-4" /> C2
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Estado de aprendizaje (vacío = todos)</span>
+            <div id="express-lock-states" class="flex flex-wrap gap-2">
+              <label class="min-h-[48px] inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="por_aprender" class="express-state-cb accent-purple-600 w-4 h-4" /> Por aprender
+              </label>
+              <label class="min-h-[48px] inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="en_aprendizaje" class="express-state-cb accent-purple-600 w-4 h-4" /> En aprendizaje
+              </label>
+              <label class="min-h-[48px] inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-xs font-semibold cursor-pointer" style="background-color: var(--surface-alt); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" value="dominadas" class="express-state-cb accent-purple-600 w-4 h-4" /> Dominadas
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Categorías gramaticales (vacío = todas)</span>
+            <div id="express-lock-categories" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div id="express-lock-availability" class="hidden rounded-2xl px-3.5 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2"></div>
+
+          <div class="rounded-2xl p-4 space-y-3" style="background-color: var(--surface-alt); border: 1px solid var(--border);" id="express-lock-reminders-box">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h4 class="text-xs font-extrabold" style="color: var(--text);">Recordatorios en pantalla de bloqueo</h4>
+                <p class="text-[11px]" style="color: var(--text-muted);">Notificación local genérica para abrir tu lección express sin mostrar datos privados.</p>
+              </div>
+              <label class="min-h-[48px] inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl text-xs font-bold cursor-pointer shrink-0" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                <input type="checkbox" id="express-lock-reminders-enabled" class="accent-amber-600 w-5 h-5" />
+                <span>Recordar</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+              <div>
+                <label for="express-lock-reminder-time" class="block text-xs font-bold mb-1" style="color: var(--text-muted);">Hora del recordatorio</label>
+                <input type="time" id="express-lock-reminder-time" value="09:00" class="w-full min-h-[48px] text-sm font-bold rounded-2xl px-3.5 py-2.5" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-express-request-perm" class="min-h-[48px] px-3 py-2 rounded-2xl bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-400 border border-indigo-400/30 text-xs font-bold">
+                  Verificar permiso
+                </button>
+                <button type="button" id="btn-express-cancel-reminders" class="min-h-[48px] px-3 py-2 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-400/30 text-xs font-bold">
+                  Cancelar
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-xs font-bold mb-1.5" style="color: var(--text-muted);">Días de la semana</span>
+              <div id="express-lock-reminder-days" class="grid grid-cols-7 gap-1">
+                <label class="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                  <span>L</span>
+                  <input type="checkbox" value="2" class="express-day-cb accent-amber-600 w-4 h-4" />
+                </label>
+                <label class="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                  <span>M</span>
+                  <input type="checkbox" value="3" class="express-day-cb accent-amber-600 w-4 h-4" />
+                </label>
+                <label class="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                  <span>X</span>
+                  <input type="checkbox" value="4" class="express-day-cb accent-amber-600 w-4 h-4" />
+                </label>
+                <label class="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                  <span>J</span>
+                  <input type="checkbox" value="5" class="express-day-cb accent-amber-600 w-4 h-4" />
+                </label>
+                <label class="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                  <span>V</span>
+                  <input type="checkbox" value="6" class="express-day-cb accent-amber-600 w-4 h-4" />
+                </label>
+                <label class="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                  <span>S</span>
+                  <input type="checkbox" value="7" class="express-day-cb accent-amber-600 w-4 h-4" />
+                </label>
+                <label class="min-h-[48px] rounded-xl flex flex-col items-center justify-center gap-1 text-[11px] font-semibold cursor-pointer" style="background-color: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                  <span>D</span>
+                  <input type="checkbox" value="1" class="express-day-cb accent-amber-600 w-4 h-4" />
+                </label>
+              </div>
+            </div>
+
+            <div id="express-lock-reminders-notice" class="hidden rounded-xl bg-purple-50 border border-purple-200 p-3 text-xs text-purple-900 space-y-2"></div>
+            <div id="express-lock-perm-status" class="text-[11px] font-semibold" style="color: var(--text-muted);"></div>
+            <div id="express-lock-perm-help" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+              Las notificaciones están denegadas en Android. Para activarlas, ve a <strong>Ajustes del sistema &gt; Aplicaciones &gt; LinguaFlow &gt; Notificaciones</strong> y permite el envío de notificaciones (no es necesario activar «Alarmas y recordatorios»).
+            </div>
+          </div>
+
+          <div class="pt-1">
+            <button type="button" id="btn-test-express-lock" class="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold shadow-sm active:scale-[0.98] transition-transform">
+              Probar Express Lock ahora
+            </button>
+          </div>
+        </div>
+
+        <!-- 5. Botón Guardar -->
+        <div class="stagger-card stagger-6 pt-1 pb-4">
+          <button type="submit" id="btn-save-settings" class="lf-btn-primary w-full min-h-[52px] px-6 py-3.5 text-base font-bold rounded-2xl shadow-md active:scale-[0.98] transition-transform">
+            <span data-i18n="settings.save_btn">Guardar Preferencias</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Pantalla independiente Express Lock Lesson (Fase 4A) -->
+  <section id="express-lock-screen" role="dialog" aria-modal="true" aria-labelledby="express-lock-title" class="fixed inset-0 z-50 hidden text-slate-100 overflow-y-auto" style="background-color: #120E1A;">
+    <div class="lf-safe-fullscreen bg-gradient-to-b from-[#120E1A] via-[#261D33]/80 to-[#120E1A] flex flex-col justify-between max-w-xl mx-auto">
+      <!-- Cabecera y progreso -->
+      <div class="space-y-3 stagger-card stagger-1">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background-color: rgba(245, 158, 11, 0.16); color: #F59E0B;">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h2 id="express-lock-title" class="text-base font-extrabold tracking-tight text-white leading-tight">Express Lock Lesson</h2>
+              <span class="text-[11px] font-medium text-purple-200/75 block">Modo desbloqueo rápido</span>
+            </div>
+          </div>
+          <button type="button" id="btn-express-skip" class="min-h-[48px] px-3.5 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 border border-white/15 active:scale-95 transition-transform shrink-0">
+            Saltar práctica
+          </button>
+        </div>
+        <div class="flex items-center justify-between text-xs font-semibold pt-1">
+          <span id="express-progress-label" class="font-mono text-white tabular-nums">0 / 0</span>
+          <span id="express-meta-label" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border" style="background-color: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.45); color: #FCD34D;"></span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
+          <div id="express-progress-bar" class="h-full bg-gradient-to-r from-[#6E44C8] to-[#F59E0B] transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Cuerpo central -->
+      <div id="express-stage-body" class="my-5 flex-grow flex flex-col justify-center"></div>
+
+      <!-- Pie -->
+      <div class="text-center text-[11px] text-slate-400">
+        Práctica rápida offline • Tu progreso se sincroniza automáticamente
+      </div>
+    </div>
+  </section>
+
+  <!-- Modal / Pantalla de Inicio de Sesión, Registro y Cuenta -->
+  <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" class="fixed inset-0 z-50 flex items-center justify-center lf-modal-overlay bg-slate-900/60 backdrop-blur-sm hidden animate-pop">
+    <div id="auth-modal-dialog" class="relative w-full max-w-md lf-modal-dialog bg-white rounded-3xl p-6 shadow-2xl border border-slate-100">
+      <h2 id="auth-modal-title" class="sr-only">Cuenta LinguaFlow</h2>
+      <button type="button" id="btn-close-modal" aria-label="Cerrar ventana" class="lf-touch-target absolute top-4 right-4 text-slate-400 hover:text-slate-600 p-2 rounded-full hover:bg-slate-100">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+
+      <div id="auth-account-panel" class="hidden space-y-5 pt-2">
+        <div class="flex items-center gap-4 pb-4 border-b border-slate-100">
+          <div id="account-avatar-initial" class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-xl font-extrabold uppercase shrink-0">E</div>
+          <div class="min-w-0">
+            <p id="account-user-name" class="text-lg font-extrabold text-slate-800 truncate">Estudiante</p>
+            <p id="account-user-email" class="text-xs text-slate-500 truncate"></p>
+            <span id="account-user-level" class="inline-block mt-1 text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-0.5 rounded-full">Nivel A1</span>
+          </div>
+        </div>
+        <div class="space-y-2.5">
+          <a href="#configuracion" id="btn-modal-settings" class="w-full py-3 px-4 bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl border border-slate-200 flex items-center justify-between">
+            <span data-i18n="auth.account_settings_link">Ajustes de estudio</span><span>➔</span>
+          </a>
+          <a href="#progreso" id="btn-modal-progress" class="w-full py-3 px-4 bg-slate-50 text-slate-700 font-semibold text-sm rounded-xl border border-slate-200 flex items-center justify-between">
+            <span data-i18n="auth.account_progress_link">Ver estadísticas</span><span>➔</span>
+          </a>
+        </div>
+        <button type="button" id="btn-logout" data-i18n="auth.logout_btn" class="w-full py-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-sm rounded-xl border border-rose-200">
+          Cerrar sesión
+        </button>
+      </div>
+
+      <div id="auth-forms-wrapper">
+        <div class="flex border-b border-slate-200 mb-5" role="tablist">
+          <button type="button" id="tab-login" role="tab" aria-selected="true" data-i18n="auth.tab_login" class="flex-1 pb-3 text-sm font-bold text-indigo-600 border-b-2 border-indigo-600 text-center">Iniciar Sesión</button>
+          <button type="button" id="tab-register" role="tab" aria-selected="false" data-i18n="auth.tab_register" class="flex-1 pb-3 text-sm font-bold text-slate-500 border-b-2 border-transparent text-center">Registrarse</button>
+        </div>
+
+        <form id="form-login" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="auth.email_label">Correo Electrónico</label>
+            <input type="email" id="login-email" name="email" autocomplete="email" required placeholder="tu@email.com" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="auth.password_label">Contraseña</label>
+            <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="••••••••" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          </div>
+          <button type="submit" data-i18n="auth.login_submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-md">Entrar a mi cuenta</button>
+        </form>
+
+        <form id="form-register" class="space-y-4 hidden">
+          <div>
+            <label for="reg-name" class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="auth.name_label">Nombre Completo</label>
+            <input type="text" id="reg-name" name="nombre" required minlength="2" maxlength="100" placeholder="Tu nombre" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label for="reg-email" class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="auth.email_label">Correo Electrónico</label>
+            <input type="email" id="reg-email" name="email" required maxlength="191" placeholder="tu@email.com" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label for="reg-level" class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="auth.initial_level_label">Nivel Inicial (CEFR)</label>
+            <select id="reg-level" name="nivel_actual" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium">
+              <option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option>
+              <option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option>
+            </select>
+          </div>
+          <div>
+            <label for="reg-password" class="block text-xs font-semibold text-slate-600 mb-1" data-i18n="auth.password_min_label">Contraseña (Mín. 8 caracteres)</label>
+            <input type="password" id="reg-password" name="password" required minlength="8" maxlength="128" placeholder="••••••••" class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm" />
+          </div>
+          <button type="submit" data-i18n="auth.register_submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-xl shadow-md">Crear cuenta</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Barra de Navegación Inferior Móvil (App Nativa Material 3) -->
+  <nav id="app-bottom-nav" class="fixed bottom-0 left-0 right-0 z-40 lf-bottom-nav bg-white/95 backdrop-blur-md border-t border-slate-200 pt-1 px-1 grid grid-cols-5 items-center" aria-label="Navegación móvil">
+    <a href="#inicio" class="mobile-nav-link flex flex-col items-center py-1 px-0.5 text-slate-500">
+      <span class="nav-pill"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg></span>
+      <span class="text-[11px] font-semibold mt-0.5" data-i18n="nav.home">Inicio</span>
+    </a>
+    <a href="#practicar" class="mobile-nav-link flex flex-col items-center py-1 px-0.5 text-indigo-600">
+      <span class="nav-pill"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg></span>
+      <span class="text-[11px] font-bold mt-0.5" data-i18n="nav.practice">Practicar</span>
+    </a>
+    <a href="#diccionario" class="mobile-nav-link flex flex-col items-center py-1 px-0.5 text-slate-500">
+      <span class="nav-pill"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg></span>
+      <span class="text-[11px] font-semibold mt-0.5" data-i18n="nav.dictionary">Diccionario</span>
+    </a>
+    <a href="#progreso" class="mobile-nav-link flex flex-col items-center py-1 px-0.5 text-slate-500">
+      <span class="nav-pill"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg></span>
+      <span class="text-[11px] font-semibold mt-0.5" data-i18n="nav.progress">Progreso</span>
+    </a>
+    <a href="#configuracion" class="mobile-nav-link flex flex-col items-center py-1 px-0.5 text-slate-500">
+      <span class="nav-pill"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /></svg></span>
+      <span class="text-[11px] font-semibold mt-0.5" data-i18n="nav.settings">Ajustes</span>
+    </a>
+  </nav>
+
+  <script type="module" src="/src/js/app.js"></script>
+</body>
+</html>

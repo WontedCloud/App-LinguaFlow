@@ -1,0 +1,28 @@
+{
+  "name": "linguaflow-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicación móvil Android de LinguaFlow con Vite y Capacitor",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/sqlite": "^9.0.0",
+    "@capacitor-community/text-to-speech": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/network": "^9.0.2",
+    "@capgo/capacitor-secure-storage": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "tailwindcss": "^3.4.19",
+    "vite": "^6.2.0"
+  }
+}

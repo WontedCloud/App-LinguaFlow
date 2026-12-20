@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LinguaFlow</string>
+    <string name="title_activity_main">LinguaFlow</string>
+    <string name="package_name">com.linguaflow.mobile</string>
+    <string name="custom_url_scheme">com.linguaflow.mobile</string>
+</resources>

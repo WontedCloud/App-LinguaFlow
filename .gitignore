@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.env
+.env.local
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.apk
+*.aab
+backups/
+.DS_Store
+Thumbs.db

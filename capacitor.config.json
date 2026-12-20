@@ -1,0 +1,13 @@
+{
+  "appId": "com.linguaflow.mobile",
+  "appName": "LinguaFlow",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorSQLite": {
+      "androidIsEncryption": true
+    }
+  }
+}

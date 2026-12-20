@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Solo en compilaciones DEBUG para permitir pruebas con servidor PHP en red local (Poco F5 / Emulador).
+         En RELEASE prevalece src/main/res/xml/network_security_config.xml con cleartextTrafficPermitted="false". -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
