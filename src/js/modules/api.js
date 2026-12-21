@@ -11,7 +11,6 @@ import { SecureTokenService } from '../services/secureTokenService.js';
 import { localNetworkPermissionService } from '../services/localNetworkPermissionService.js';
 
 const DEV_BASE_URL_STORAGE_KEY = 'lf_dev_api_base_url';
-const LOCAL_OFFLINE_USER_KEY = 'lf_local_offline_user';
 
 let RESOLVED_CONFIG = { target: 'emulator', baseUrl: 'http://10.0.2.2:8000', allowCleartext: true };
 try {
@@ -124,6 +123,93 @@ export const ApiClient = {
     this.tokenExpiresAt = null;
     this.currentUser = null;
     this.isAuthenticated = false;
+    this.isLocalOnly = false;
+  },
+
+  async hashLocalPassword(password) {
+    const raw = String(password || '');
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    let h = 2166136261;
+    for (let i = 0; i < raw.length; i++) {
+      h ^= raw.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16);
+  },
+
+  getLocalOfflineAccount() {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem('lf_local_offline_account');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async createLocalAccount({ nombre, email, nivel = 'A1', password = '' }) {
+    const safeName = String(nombre || 'Estudiante').trim() || 'Estudiante';
+    const safeEmail = String(email || '').trim().toLowerCase();
+    const passwordHash = await this.hashLocalPassword(password);
+    const localId = 900001;
+    const account = {
+      id: localId,
+      nombre: safeName,
+      email: safeEmail,
+      nivel_actual: String(nivel || 'A1'),
+      password_hash: passwordHash,
+      is_local_only: true,
+      created_at: new Date().toISOString()
+    };
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('lf_local_offline_account', JSON.stringify(account));
+      localStorage.setItem('lf_local_offline_active', '1');
+    }
+    this.accessToken = null;
+    this.tokenExpiresAt = null;
+    this.isAuthenticated = true;
+    this.isLocalOnly = true;
+    this.currentUser = {
+      id: account.id,
+      nombre: account.nombre,
+      email: account.email,
+      nivel_actual: account.nivel_actual,
+      is_local_only: true
+    };
+    await this.persistLocalUserProfile(this.currentUser);
+    return { user: this.currentUser, local_only: true };
+  },
+
+  async loginLocalAccount(email, password) {
+    const account = this.getLocalOfflineAccount();
+    if (!account) return null;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (account.email && normalizedEmail && account.email !== normalizedEmail) {
+      return null;
+    }
+    const passwordHash = await this.hashLocalPassword(password);
+    if (account.password_hash && account.password_hash !== passwordHash) {
+      return null;
+    }
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem('lf_local_offline_active', '1');
+    }
+    this.accessToken = null;
+    this.tokenExpiresAt = null;
+    this.isAuthenticated = true;
+    this.isLocalOnly = true;
+    this.currentUser = {
+      id: account.id,
+      nombre: account.nombre,
+      email: account.email,
+      nivel_actual: account.nivel_actual || 'A1',
+      is_local_only: true
+    };
+    await this.persistLocalUserProfile(this.currentUser);
+    return { user: this.currentUser, local_only: true };
   },
 
   /**
@@ -201,7 +287,6 @@ export const ApiClient = {
     const deviceId = await this.getDeviceId();
     const res = await this.request('/api/auth/mobile/login', {
       method: 'POST',
-      timeout: 2000,
       body: JSON.stringify({
         email,
         password,
@@ -230,7 +315,6 @@ export const ApiClient = {
     const deviceId = await this.getDeviceId();
     const res = await this.request('/api/auth/mobile/register', {
       method: 'POST',
-      timeout: 2000,
       body: JSON.stringify({
         nombre,
         email,
@@ -257,44 +341,6 @@ export const ApiClient = {
     return res;
   },
 
-  getLocalOfflineAccount() {
-    if (typeof localStorage === 'undefined') return null;
-    try {
-      const raw = localStorage.getItem(LOCAL_OFFLINE_USER_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && parsed.id ? parsed : null;
-    } catch {
-      return null;
-    }
-  },
-
-  async createLocalOfflineAccount({ nombre, email, nivel_actual = 'A1' } = {}) {
-    const cleanName = String(nombre || 'Estudiante').trim() || 'Estudiante';
-    const cleanEmail = String(email || 'local@linguaflow.app').trim().toLowerCase();
-    // ID local determinista >= 900000 para aislar su SQLite privada sin colisionar con IDs reales iniciales
-    let hash = 0;
-    for (let i = 0; i < cleanEmail.length; i++) {
-      hash = ((hash * 31) + cleanEmail.charCodeAt(i)) % 99000;
-    }
-    const localId = 900000 + Math.abs(hash);
-    const localUser = {
-      id: localId,
-      nombre: cleanName,
-      email: cleanEmail,
-      nivel_actual: String(nivel_actual || 'A1').toUpperCase(),
-      is_local_offline: true
-    };
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(LOCAL_OFFLINE_USER_KEY, JSON.stringify(localUser));
-    }
-    this.accessToken = null;
-    this.tokenExpiresAt = null;
-    this.isAuthenticated = true;
-    this.currentUser = localUser;
-    return { is_authenticated: true, user: localUser, local_only: true };
-  },
-
   async logout() {
     try {
       if (this.accessToken) {
@@ -303,7 +349,7 @@ export const ApiClient = {
     } finally {
       this.clearSession();
       if (typeof localStorage !== 'undefined') {
-        localStorage.removeItem(LOCAL_OFFLINE_USER_KEY);
+        localStorage.removeItem('lf_local_offline_active');
       }
       await this.secureTokenService.clearSession();
     }
@@ -314,11 +360,21 @@ export const ApiClient = {
     if (!this.accessToken) {
       const stored = await this.secureTokenService.getSession();
       if (!stored) {
-        const localUser = this.getLocalOfflineAccount();
-        if (localUser) {
-          this.isAuthenticated = true;
-          this.currentUser = localUser;
-          return { is_authenticated: true, user: localUser, preferences: null, offline_session: true, local_only: true };
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('lf_local_offline_active') === '1') {
+          const localAcc = this.getLocalOfflineAccount();
+          if (localAcc) {
+            this.isAuthenticated = true;
+            this.isLocalOnly = true;
+            const savedProfile = await this.loadLocalUserProfile(localAcc.id);
+            this.currentUser = savedProfile || {
+              id: localAcc.id,
+              nombre: localAcc.nombre,
+              email: localAcc.email,
+              nivel_actual: localAcc.nivel_actual || 'A1',
+              is_local_only: true
+            };
+            return { is_authenticated: true, user: this.currentUser, preferences: null, local_only_session: true };
+          }
         }
         return { is_authenticated: false, user: null, preferences: null };
       }

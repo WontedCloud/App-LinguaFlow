@@ -198,9 +198,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     setShellChromeVisible(true);
   }
 
-  async function runInitialBootstrap(userId, { offlineOnly = false } = {}) {
+  async function runInitialBootstrap(userId, { localOnly = false } = {}) {
     if (!sqliteClient.isNativeSupported() || !userId) return true;
-    const isLocalOnly = Boolean(offlineOnly || ApiClient.currentUser?.is_local_offline);
     welcomeScreen?.classList.add('hidden');
     bootstrapScreen?.classList.remove('hidden');
     setShellChromeVisible(false);
@@ -218,41 +217,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (detailEl) detailEl.textContent = 'Abriendo base cifrada local...';
 
     try {
-      await localBridge.ensureUserDb(userId, { allowUnencryptedFallback: isLocalOnly });
+      await localBridge.ensureUserDb(userId);
       if (barEl) barEl.style.width = '20%';
-      if (detailEl) detailEl.textContent = isLocalOnly
-        ? 'Cargando catálogo inicial local...'
-        : 'Preparando catálogo de vocabulario...';
 
-      const onProgress = ({ wordsLoaded, totalWords }) => {
-        if (barEl) {
-          const denom = Number(totalWords || 2228);
-          const pct = Math.min(82, 20 + Math.round((Number(wordsLoaded || 0) / denom) * 62));
-          barEl.style.width = `${pct}%`;
-        }
-        if (detailEl) {
-          detailEl.textContent = isLocalOnly
-            ? `Cargando palabras locales: ${wordsLoaded || 0}...`
-            : `Sincronizando palabras: ${wordsLoaded || 0}...`;
-        }
-      };
-
-      if (isLocalOnly) {
-        await initialSyncService.seedCatalogFromBundleIfNeeded({ onProgress });
+      if (localOnly) {
+        if (detailEl) detailEl.textContent = 'Cargando catálogo base offline (50%)...';
+        await initialSyncService.seedBundledCatalog({
+          onProgress: ({ wordsLoaded, totalSeedWords }) => {
+            if (barEl) {
+              const total = Math.max(1, Number(totalSeedWords || 1114));
+              const pct = Math.min(90, 20 + Math.round((Number(wordsLoaded || 0) / total) * 70));
+              barEl.style.width = `${pct}%`;
+            }
+            if (detailEl) detailEl.textContent = `Cargando vocabulario offline: ${wordsLoaded || 0}...`;
+          }
+        });
         if (ApiClient.currentUser) {
-          await localBridge.saveUserProfile(userId, ApiClient.currentUser).catch(() => {});
+          await ApiClient.persistLocalUserProfile(ApiClient.currentUser);
         }
+        if (barEl) barEl.style.width = '95%';
+        if (detailEl) detailEl.textContent = 'Verificando integridad offline...';
+        await initialSyncService.verifyAndMarkOfflineReady(userId, { allowSeeded: true });
       } else {
-        await initialSyncService.syncCatalog({ onProgress });
+        if (detailEl) detailEl.textContent = 'Descargando catálogo de vocabulario...';
+
+        await initialSyncService.syncCatalog({
+          onProgress: ({ wordsLoaded }) => {
+            if (barEl) {
+              const pct = Math.min(82, 20 + Math.round((Number(wordsLoaded || 0) / 2200) * 62));
+              barEl.style.width = `${pct}%`;
+            }
+            if (detailEl) detailEl.textContent = `Descargando palabras: ${wordsLoaded || 0}...`;
+          }
+        });
+
         if (barEl) barEl.style.width = '88%';
         if (detailEl) detailEl.textContent = 'Sincronizando tu progreso y preferencias...';
         await initialSyncService.syncUserState(userId);
         await syncManager.syncNow(userId).catch(() => {});
-      }
 
-      if (barEl) barEl.style.width = '95%';
-      if (detailEl) detailEl.textContent = 'Verificando integridad offline...';
-      await initialSyncService.verifyAndMarkOfflineReady(userId);
+        if (barEl) barEl.style.width = '95%';
+        if (detailEl) detailEl.textContent = 'Verificando integridad offline...';
+        await initialSyncService.verifyAndMarkOfflineReady(userId);
+      }
 
       if (barEl) barEl.style.width = '100%';
       if (detailEl) detailEl.textContent = '¡Listo para usar sin conexión!';
@@ -297,7 +304,7 @@ document.addEventListener('DOMContentLoaded', async () => {
               launchExpressTriggered = false;
             });
           }
-          if (!meData?.local_only) {
+          if (!meData.local_only_session) {
             initialSyncService.syncCatalog()
               .then(() => initialSyncService.syncUserState(meData.user.id))
               .then(() => syncManager.syncNow(meData.user.id))
@@ -817,6 +824,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  function isNetworkUnavailableError(err) {
+    if (!err) return false;
+    if (err.status && Number(err.status) >= 400) return false;
+    return true;
+  }
+
   welcomeFormLogin?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const email = document.getElementById('welcome-login-email')?.value.trim();
@@ -840,23 +853,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       await syncUserRuntimeSettings();
       switchView('#inicio');
     } catch (err) {
-      const isNetworkFailure = !err?.status || err.status === 0;
-      const savedLocal = isNetworkFailure ? ApiClient.getLocalOfflineAccount() : null;
-      if (savedLocal && savedLocal.email === String(email || '').trim().toLowerCase()) {
-        ApiClient.isAuthenticated = true;
-        ApiClient.currentUser = savedLocal;
-        updateUserNavbar(savedLocal);
-        const ok = await runInitialBootstrap(savedLocal.id, { offlineOnly: true });
-        if (ok) {
+      if (isNetworkUnavailableError(err)) {
+        const localRes = await ApiClient.loginLocalAccount(email, password).catch(() => null);
+        if (localRes?.user) {
+          updateUserNavbar(localRes.user);
+          const ok = await runInitialBootstrap(localRes.user.id, { localOnly: true });
+          if (!ok) return;
           welcomeFormLogin.reset();
           await syncUserRuntimeSettings();
+          UiFeedback.toast('Sesión local restaurada (sin conexión al servidor).', 'info', 3500);
           switchView('#inicio');
           return;
         }
       }
       if (errEl) {
-        const msg = isNetworkFailure
-          ? 'No se pudo conectar al servidor. Crea una cuenta en "Crear Cuenta" para usar el catálogo offline sin servidor.'
+        const msg = isNetworkUnavailableError(err)
+          ? 'No hay conexión con el servidor. Crea una cuenta local en "Crear Cuenta" o verifica la URL del servidor.'
           : (err?.message || 'No se pudo iniciar sesión.');
         if (errMsgEl) errMsgEl.textContent = msg;
         else errEl.textContent = msg;
@@ -886,26 +898,26 @@ document.addEventListener('DOMContentLoaded', async () => {
       await syncUserRuntimeSettings();
       switchView('#inicio');
     } catch (err) {
-      const isNetworkFailure = !err?.status || err.status === 0;
-      if (isNetworkFailure) {
+      if (isNetworkUnavailableError(err)) {
         try {
-          const localRes = await ApiClient.createLocalOfflineAccount({
-            nombre,
-            email,
-            nivel_actual: nivel
-          });
+          const localRes = await ApiClient.createLocalAccount({ nombre, email, nivel, password });
           AchievementsNotifier.resetSessionMemory();
           updateUserNavbar(localRes.user);
-          const ok = await runInitialBootstrap(localRes.user.id, { offlineOnly: true });
-          if (ok) {
-            welcomeFormRegister.reset();
-            await syncUserRuntimeSettings();
-            UiFeedback.showToast('Cuenta local creada sin conexión. Catálogo inicial cargado.', 'info');
-            switchView('#inicio');
-            return;
-          }
+          const ok = await runInitialBootstrap(localRes.user.id, { localOnly: true });
+          if (!ok) return;
+          welcomeFormRegister.reset();
+          await syncUserRuntimeSettings();
+          UiFeedback.toast('Cuenta local creada con el 50% del catálogo precargado.', 'success', 4500);
+          switchView('#inicio');
+          return;
         } catch (localErr) {
-          console.error('[WelcomeRegisterLocalFallback]', localErr);
+          if (errEl) {
+            const lMsg = localErr?.message || 'No se pudo inicializar el modo local.';
+            if (errMsgEl) errMsgEl.textContent = lMsg;
+            else errEl.textContent = lMsg;
+            errEl.classList.remove('hidden');
+          }
+          return;
         }
       }
       if (errEl) {

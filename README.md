@@ -20,18 +20,26 @@ Aplicación Android **offline-first** para el aprendizaje y repaso de vocabulari
 
 ---
 
-## Guía rápida (probar sin recompilar el APK)
+## Guía rápida para el profesor (2 formas de probar)
 
-La aplicación incluye **dos modos de prueba sin recompilar el APK**:
+### Opción 1: Probar directamente SIN servidor PHP/MySQL (50% del catálogo incluido)
 
-### Modo 1: Prueba 100% Autónoma / Sin Servidor (Catálogo pre-cargado)
-El APK ya incluye el catálogo inicial real de **2.228 palabras** en `public/assets/data/catalog-seed.json`.
-1. Instale `app-debug.apk` en un teléfono Android o emulador.
-2. En la pantalla inicial, vaya a la pestaña **Crear Cuenta**, ingrese su nombre, correo, nivel y contraseña, y toque **Crear cuenta y descargar**.
-3. Al no detectar servidor, la app creará automáticamente una **cuenta local cifrada** y cargará las **2.228 palabras** en SQLite para probar práctica SM-2, diccionario, progreso, logros, TTS y Express Lock Lesson completamente sin conexión.
+El APK incluye **el 50% del catálogo real precargado** (`1.114` palabras bilingües con traducciones, niveles CEFR, categorías, ejemplos y formas flexionadas):
 
-### Modo 2: Conectado al Backend (`LinguaFlowWeb`)
-La aplicación incluye en la pantalla de inicio de sesión la opción **«Configurar URL del servidor»** (visible en compilaciones de desarrollo/evaluación), lo que permite apuntar al servidor PHP de su PC **sin necesidad de modificar `.env` ni volver a compilar el APK**, sincronizando únicamente las palabras o cambios nuevos respecto al catálogo inicial.
+1. Instale `app-debug.apk` en su emulador o teléfono Android.
+2. En la pantalla inicial, vaya a la pestaña **Crear Cuenta**, ingrese un nombre, correo, nivel y contraseña, y pulse **«Crear cuenta y descargar»**.
+3. Al no detectar conexión con el servidor, la aplicación creará automáticamente una **cuenta local** en SQLite cifrado y cargará las `1.114` palabras precargadas para que pueda probar inmediatamente:
+   - Práctica de vocabulario con validación inteligente y SM-2
+   - Diccionario, búsqueda, filtros y fichas gramaticales
+   - Favoritos, diccionario personal, progreso y logros
+   - Express Lock Lesson y audio TTS nativo
+4. Si más adelante desea conectarse al servidor PHP para descargar el **50% restante**, cierre sesión en *Mi Cuenta*, configure la URL del servidor e inicie sesión o cree una cuenta en el servidor: la app completará el catálogo sin duplicados.
+
+---
+
+### Opción 2: Conectar con el servidor backend (`LinguaFlowWeb`) sin recompilar el APK
+
+La aplicación incluye en la pantalla de inicio de sesión la opción **«Configurar URL del servidor»** (visible en compilaciones de desarrollo/evaluación), lo que permite apuntar al servidor PHP de su PC **sin necesidad de modificar `.env` ni volver a compilar el APK**.
 
 ### 1. Iniciar el backend (`LinguaFlowWeb`)
 
