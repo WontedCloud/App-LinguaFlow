@@ -264,6 +264,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (barEl) barEl.style.width = '100%';
       if (detailEl) detailEl.textContent = '¡Listo para usar sin conexión!';
       hideWelcomeAuthGate();
+      if (ExerciseManager?.elements?.answerForm && !ExerciseManager.state.currentWord) {
+        ExerciseManager.loadNextWord().catch(() => {});
+      }
       return true;
     } catch (err) {
       if (errEl) {
@@ -309,6 +312,8 @@ document.addEventListener('DOMContentLoaded', async () => {
               .then(() => initialSyncService.syncUserState(meData.user.id))
               .then(() => syncManager.syncNow(meData.user.id))
               .catch(() => {});
+          } else {
+            tryPromoteLocalAccount().catch(() => {});
           }
         }
       }
@@ -470,8 +475,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     if (target === 'inicio') {
       DashboardView.render('dashboard-container');
-    } else if (target === 'practicar' && ExerciseManager.elements.answerInput) {
-      setTimeout(() => ExerciseManager.elements.answerInput.focus(), 100);
+    } else if (target === 'practicar') {
+      if (!ExerciseManager.state.currentWord) {
+        ExerciseManager.loadNextWord().catch(() => {});
+      }
+      if (ExerciseManager.elements.answerInput) {
+        setTimeout(() => ExerciseManager.elements.answerInput.focus(), 100);
+      }
     } else if (target === 'progreso') {
       ProgressView.render('progress-container');
     } else if (target === 'favoritos') {
@@ -823,6 +833,41 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     });
   }
+
+  let promotingLocalAccount = false;
+  async function tryPromoteLocalAccount() {
+    if (promotingLocalAccount || !ApiClient.isLocalOnly) return false;
+    promotingLocalAccount = true;
+    try {
+      const res = await ApiClient.promoteLocalAccountToServer();
+      if (!res?.promoted || !res.serverUser?.id) return false;
+      const newUid = res.serverUser.id;
+      if (sqliteClient.isNativeSupported()) {
+        await localBridge.migrateLocalUserToServerUser(res.oldLocalUserId, newUid).catch(() => {});
+        await initialSyncService.syncCatalog().catch(() => {});
+        await syncManager.syncNow(newUid).catch(() => {});
+        await initialSyncService.syncUserState(newUid).catch(() => {});
+        await initialSyncService.verifyAndMarkOfflineReady(newUid).catch(() => {});
+      }
+      updateUserNavbar(res.serverUser);
+      await syncUserRuntimeSettings();
+      UiFeedback.toast('Cuenta vinculada al servidor y catálogo sincronizado al 100%.', 'success', 4500);
+      if (getActiveViewKey() === 'inicio') {
+        DashboardView.render('dashboard-container');
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      promotingLocalAccount = false;
+    }
+  }
+
+  window.addEventListener('online', () => {
+    if (ApiClient.isLocalOnly) {
+      tryPromoteLocalAccount().catch(() => {});
+    }
+  });
 
   function isNetworkUnavailableError(err) {
     if (!err) return false;

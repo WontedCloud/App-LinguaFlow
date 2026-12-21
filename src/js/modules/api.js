@@ -168,6 +168,10 @@ export const ApiClient = {
       localStorage.setItem('lf_local_offline_account', JSON.stringify(account));
       localStorage.setItem('lf_local_offline_active', '1');
     }
+    await this.secureTokenService.setItem(
+      'lf_pending_local_reg',
+      JSON.stringify({ nombre: safeName, email: safeEmail, nivel: String(nivel || 'A1'), password: String(password || '') })
+    ).catch(() => {});
     this.accessToken = null;
     this.tokenExpiresAt = null;
     this.isAuthenticated = true;
@@ -181,6 +185,49 @@ export const ApiClient = {
     };
     await this.persistLocalUserProfile(this.currentUser);
     return { user: this.currentUser, local_only: true };
+  },
+
+  async promoteLocalAccountToServer() {
+    if (!this.isLocalOnly) {
+      return { promoted: false, reason: 'not_local' };
+    }
+    const oldLocalUserId = this.currentUser?.id || 900001;
+    const rawPending = await this.secureTokenService.getItem('lf_pending_local_reg').catch(() => null);
+    if (!rawPending) {
+      return { promoted: false, reason: 'no_pending_reg' };
+    }
+    let pending = null;
+    try {
+      pending = JSON.parse(rawPending);
+    } catch {
+      return { promoted: false, reason: 'invalid_pending' };
+    }
+    if (!pending?.email || !pending?.password) {
+      return { promoted: false, reason: 'incomplete_pending' };
+    }
+
+    let res = null;
+    try {
+      res = await this.register(pending.nombre || 'Estudiante', pending.email, pending.password, pending.nivel || 'A1');
+    } catch (err) {
+      if (err?.status === 409 || err?.status === 422) {
+        res = await this.login(pending.email, pending.password);
+      } else {
+        throw err;
+      }
+    }
+
+    if (!res?.user?.id) {
+      return { promoted: false, reason: 'server_rejected' };
+    }
+
+    await this.secureTokenService.removeItem('lf_pending_local_reg').catch(() => {});
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem('lf_local_offline_active');
+      localStorage.removeItem('lf_local_offline_account');
+    }
+    this.isLocalOnly = false;
+    return { promoted: true, oldLocalUserId, serverUser: res.user };
   },
 
   async loginLocalAccount(email, password) {

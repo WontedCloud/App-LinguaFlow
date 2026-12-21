@@ -457,4 +457,97 @@ export class LocalDataBridge {
 
     return { updated: true, op_id: opId };
   }
+
+  /**
+   * Migra progreso, favoritos, diccionario personal y outbox pendiente desde una cuenta local offline
+   * hacia la cuenta real del servidor cuando se vincula por primera vez.
+   */
+  async migrateLocalUserToServerUser(oldLocalUserId, newServerUserId) {
+    const oldId = Number(oldLocalUserId);
+    const newId = Number(newServerUserId);
+    if (!oldId || !newId || oldId === newId) return { migrated: false };
+
+    await this.sqlite.openUserDb(oldId);
+    const oldDb = this.sqlite.getUserDbName(oldId);
+
+    const progressRows = await this.sqlite.query(oldDb, 'SELECT * FROM progreso_palabras').catch(() => []);
+    const favRows = await this.sqlite.query(oldDb, 'SELECT * FROM palabras_favoritas').catch(() => []);
+    const dictRows = await this.sqlite.query(oldDb, 'SELECT * FROM diccionario_personal').catch(() => []);
+    const pendingOutbox = await this.sqlite.query(
+      oldDb,
+      "SELECT * FROM sync_outbox WHERE status IN ('pending', 'retryable_error') ORDER BY device_seq ASC, id ASC"
+    ).catch(() => []);
+
+    await this.sqlite.openUserDb(newId);
+    const newDb = this.sqlite.getUserDbName(newId);
+
+    await this.sqlite.transaction(newDb, async () => {
+      for (const p of progressRows) {
+        await this.sqlite.run(
+          newDb,
+          `INSERT OR IGNORE INTO progreso_palabras
+           (usuario_id, palabra_id, repeticiones, factor_facilidad, intervalo_dias,
+            aciertos_consecutivos, fallos_acumulados, total_respuestas, total_aciertos,
+            ultimo_repaso, proximo_repaso, estado_dominio)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            newId,
+            Number(p.palabra_id),
+            Number(p.repeticiones ?? 0),
+            Number(p.factor_facilidad ?? 2.5),
+            Number(p.intervalo_dias ?? 0),
+            Number(p.aciertos_consecutivos ?? 0),
+            Number(p.fallos_acumulados ?? 0),
+            Number(p.total_respuestas ?? 0),
+            Number(p.total_aciertos ?? 0),
+            p.ultimo_repaso ?? null,
+            p.proximo_repaso ?? null,
+            p.estado_dominio ?? 'aprendiendo'
+          ]
+        );
+      }
+
+      for (const f of favRows) {
+        await this.sqlite.run(
+          newDb,
+          'INSERT OR IGNORE INTO palabras_favoritas (usuario_id, palabra_id, fecha_agregado) VALUES (?, ?, ?)',
+          [newId, Number(f.palabra_id), f.fecha_agregado ?? new Date().toISOString()]
+        );
+      }
+
+      for (const d of dictRows) {
+        await this.sqlite.run(
+          newDb,
+          'INSERT OR IGNORE INTO diccionario_personal (usuario_id, palabra_id, estado_lista, notas_personales, fecha_agregado) VALUES (?, ?, ?, ?, ?)',
+          [newId, Number(d.palabra_id), d.estado_lista ?? 'por_aprender', d.notas_personales ?? null, d.fecha_agregado ?? new Date().toISOString()]
+        );
+      }
+
+      for (const op of pendingOutbox) {
+        const deviceId = op.device_id || (await this.deviceSeq.getOrCreateDeviceId());
+        const seq = await this.deviceSeq.nextDeviceSeq(newId, deviceId);
+        let payload = {};
+        try {
+          payload = JSON.parse(op.payload_json || '{}');
+        } catch {
+          payload = {};
+        }
+        await this.outbox.enqueue(newId, {
+          opId: op.op_id,
+          attemptId: op.attempt_id || null,
+          deviceId,
+          deviceSeq: seq,
+          operationType: op.operation_type,
+          clientTimestamp: op.client_timestamp || new Date().toISOString(),
+          payload
+        });
+      }
+    });
+
+    return {
+      migrated: true,
+      progressCount: progressRows.length,
+      outboxCount: pendingOutbox.length
+    };
+  }
 }
