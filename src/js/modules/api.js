@@ -292,7 +292,6 @@ export const ApiClient = {
     this.tokenExpiresAt = null;
     this.isAuthenticated = true;
     this.currentUser = localUser;
-    await this.persistLocalUserProfile(localUser).catch(() => {});
     return { is_authenticated: true, user: localUser, local_only: true };
   },
 

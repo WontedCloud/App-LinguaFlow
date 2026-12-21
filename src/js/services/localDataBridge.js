@@ -29,10 +29,10 @@ export class LocalDataBridge {
     this.progressRepo = new LocalProgressRepository(sqliteClient);
   }
 
-  async ensureUserDb(userId) {
+  async ensureUserDb(userId, options = {}) {
     await this.sqlite.openCatalogDb();
     if (userId) {
-      await this.sqlite.openUserDb(userId);
+      await this.sqlite.openUserDb(userId, options);
     }
   }
 

@@ -218,7 +218,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (detailEl) detailEl.textContent = 'Abriendo base cifrada local...';
 
     try {
-      await localBridge.ensureUserDb(userId);
+      await localBridge.ensureUserDb(userId, { allowUnencryptedFallback: isLocalOnly });
       if (barEl) barEl.style.width = '20%';
       if (detailEl) detailEl.textContent = isLocalOnly
         ? 'Cargando catálogo inicial local...'

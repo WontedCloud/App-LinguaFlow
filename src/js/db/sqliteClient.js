@@ -61,14 +61,24 @@ export class SqliteClient {
     return await this.openDatabase(this.getCatalogDbName(), CATALOG_MIGRATIONS, { encrypt: false });
   }
 
-  async openUserDb(userId) {
+  async openUserDb(userId, { allowUnencryptedFallback = false } = {}) {
     const uid = Number(userId);
     if (this.activeUserId !== null && this.activeUserId !== uid) {
       await this.closeUserDb();
     }
     const dbName = this.getUserDbName(uid);
     const useSqlCipher = !this.customDriver && Capacitor.isNativePlatform();
-    const db = await this.openDatabase(dbName, USER_MIGRATIONS, { encrypt: useSqlCipher });
+    let db;
+    try {
+      db = await this.openDatabase(dbName, USER_MIGRATIONS, { encrypt: useSqlCipher });
+    } catch (err) {
+      if (useSqlCipher && allowUnencryptedFallback) {
+        console.warn('[SqliteClient] Fallback sin SQLCipher para cuenta local:', err?.message || err);
+        db = await this.openDatabase(dbName, USER_MIGRATIONS, { encrypt: false });
+      } else {
+        throw err;
+      }
+    }
     this.activeUserId = uid;
     return db;
   }
@@ -219,16 +229,21 @@ export class SqliteClient {
     }
 
     // Base nueva o ya cifrada: abrir con mode='secret'
-    const ret = await this.sqliteConnection.checkConnectionsConsistency();
-    const isConn = (await this.sqliteConnection.isConnection(dbName, false)).result;
+    const ret = await this.sqliteConnection.checkConnectionsConsistency().catch(() => ({ result: false }));
+    const isConn = (await this.sqliteConnection.isConnection(dbName, false).catch(() => ({ result: false })))?.result;
     let db;
-    if (ret.result && isConn) {
+    if (ret?.result && isConn) {
       db = await this.sqliteConnection.retrieveConnection(dbName, false);
     } else {
       db = await this.sqliteConnection.createConnection(dbName, true, 'secret', 1, false);
     }
-    await db.open();
-    await this.verifyIntegrityCheck(db);
+    const openRes = await db.isDBOpen().catch(() => ({ result: false }));
+    if (!openRes?.result) {
+      await db.open();
+    }
+    if (existsOnDisk) {
+      await this.verifyIntegrityCheck(db);
+    }
     return db;
   }
 
